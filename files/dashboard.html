@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram Lead Parser · мониторинг</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0c12;
+    --bg-soft:#11141d;
+    --bg-card:#161a25;
+    --line:#222838;
+    --txt:#e8eaf0;
+    --txt-dim:#7b8296;
+    --txt-faint:#4d5468;
+    --green:#36d97f;
+    --green-dim:rgba(54,217,127,.12);
+    --violet:#8c7cff;
+    --violet-dim:rgba(140,124,255,.14);
+    --amber:#e0b341;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:'Manrope',sans-serif;
+    background:var(--bg);
+    color:var(--txt);
+    min-height:100vh;
+    padding:28px 18px 60px;
+    background-image:
+      radial-gradient(900px 500px at 85% -5%, rgba(140,124,255,.10), transparent),
+      radial-gradient(700px 500px at 5% 110%, rgba(54,217,127,.07), transparent),
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:auto,auto,46px 46px,46px 46px;
+    background-position:0 0,0 0,-1px -1px,-1px -1px;
+  }
+  .wrap{max-width:880px;margin:0 auto}
+  .mono{font-family:'JetBrains Mono',monospace}
+
+  /* header */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}
+  .badge{
+    font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;
+    color:var(--violet);background:var(--violet-dim);
+    border:1px solid rgba(140,124,255,.3);
+    padding:8px 14px;border-radius:9px;
+  }
+  .topbar .meta{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--txt-dim)}
+
+  h1{font-size:clamp(34px,7vw,52px);font-weight:800;line-height:1.02;letter-spacing:-.02em;margin-bottom:6px}
+  h1 .accent{color:var(--violet)}
+  .sub{color:var(--txt-dim);font-size:15px;margin-bottom:26px;max-width:560px;line-height:1.5}
+
+  /* stat cards */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:26px}
+  .stat{
+    background:var(--bg-card);border:1px solid var(--line);
+    border-radius:16px;padding:20px 18px;position:relative;overflow:hidden;
+  }
+  .stat::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 80px at 100% 0,rgba(255,255,255,.03),transparent)}
+  .stat .num{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.02em}
+  .stat .lbl{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt-dim);margin-top:8px;letter-spacing:.04em}
+  .stat.green .num{color:var(--green)}
+  .stat.violet .num{color:var(--violet)}
+
+  /* controls */
+  .controls{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+  .search{
+    flex:1;min-width:200px;background:var(--bg-soft);border:1px solid var(--line);
+    border-radius:11px;padding:12px 14px;color:var(--txt);font-size:14px;
+    font-family:'Manrope',sans-serif;outline:none;transition:border-color .15s;
+  }
+  .search:focus{border-color:var(--violet)}
+  .search::placeholder{color:var(--txt-faint)}
+  .filter-btn{
+    font-family:'JetBrains Mono',monospace;font-size:13px;cursor:pointer;
+    background:var(--bg-soft);border:1px solid var(--line);color:var(--txt-dim);
+    padding:11px 16px;border-radius:11px;transition:all .15s;user-select:none;
+  }
+  .filter-btn:hover{color:var(--txt);border-color:#2e3650}
+  .filter-btn.active{background:var(--green-dim);border-color:rgba(54,217,127,.4);color:var(--green)}
+
+  /* lead list */
+  .panel-head{
+    font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--txt-faint);
+    margin-bottom:12px;display:flex;align-items:center;gap:8px;
+  }
+  .panel-head .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+
+  .lead{
+    background:var(--bg-card);border:1px solid var(--line);border-radius:14px;
+    padding:16px 18px;margin-bottom:12px;transition:border-color .15s, transform .15s;
+    animation:rise .4s ease backwards;
+  }
+  .lead:hover{border-color:#2e3650;transform:translateY(-1px)}
+  .lead.is-lead{border-left:3px solid var(--green)}
+  .lead-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .lead-ch{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--violet);font-weight:500}
+  .lead-date{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt-faint)}
+  .lead-text{font-size:14.5px;line-height:1.5;color:var(--txt)}
+  .lead-tag{
+    display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;
+    color:var(--green);background:var(--green-dim);border:1px solid rgba(54,217,127,.3);
+    padding:3px 9px;border-radius:7px;margin-right:6px;margin-top:10px;
+  }
+  .pill-lead{
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--green);
+    background:var(--green-dim);padding:2px 8px;border-radius:6px;
+  }
+  .lead-link{
+    display:inline-block;margin-top:10px;font-family:'JetBrains Mono',monospace;
+    font-size:12px;color:var(--violet);text-decoration:none;
+  }
+  .lead-link:hover{text-decoration:underline}
+
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+  .empty{text-align:center;color:var(--txt-dim);padding:50px 20px;font-size:15px}
+  .notice{
+    background:var(--violet-dim);border:1px solid rgba(140,124,255,.3);
+    border-radius:12px;padding:14px 16px;margin-bottom:22px;font-size:13px;
+    color:#cbc4ff;line-height:1.5;
+  }
+  .notice b{color:#fff}
+
+  footer{margin-top:40px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--txt-faint);
+    display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:16px}
+  .ready{color:var(--green)}
+
+  @media(max-width:560px){
+    .stats{grid-template-columns:1fr;gap:10px}
+    .stat{display:flex;align-items:baseline;gap:12px}
+    .stat .num{font-size:28px}.stat .lbl{margin-top:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <span class="badge">// lead_parser</span>
+    <span class="meta">мониторинг каналов · live</span>
+  </div>
+
+  <h1>парсер <span class="accent">telegram</span></h1>
+  <p class="sub">Сводка по отслеживаемым каналам: упоминания и лиды, собранные за сутки. Данные подгружаются из <span class="mono">leads.json</span>.</p>
+
+  <div id="notice" class="notice" style="display:none"></div>
+
+  <div class="stats">
+    <div class="stat green"><div class="num" id="s-leads">0</div><div class="lbl">лидов за сутки</div></div>
+    <div class="stat"><div class="num" id="s-msgs">0</div><div class="lbl">сообщений собрано</div></div>
+    <div class="stat violet"><div class="num" id="s-ch">0</div><div class="lbl">каналов в работе</div></div>
+  </div>
+
+  <div class="controls">
+    <input class="search" id="search" placeholder="поиск по тексту…">
+    <div class="filter-btn active" id="f-all">все</div>
+    <div class="filter-btn" id="f-leads">только лиды</div>
+  </div>
+
+  <div class="panel-head"><span class="dot"></span><span id="upd">сводка за сегодня</span></div>
+  <div id="list"></div>
+
+  <footer>
+    <span><span class="ready">● ready</span> &nbsp;dashboard.html</span>
+    <span>utf-8</span>
+  </footer>
+</div>
+
+<script>
+// ---- демо-данные (показываются, если leads.json не найден) ----
+const DEMO = {
+  generated_at: "демо-режим",
+  channels_monitored: 24,
+  messages_collected: 142,
+  leads_count: 3,
+  leads: [
+    {channel:"AI Маркетинг", date:"сегодня 11:20", is_lead:true,
+     keywords:["ищу подрядчика","бюджет"],
+     text:"Ищу подрядчика на чат-бота для школы, бюджет до 200к. Кто делал подобное — пишите в лс.", link:""},
+    {channel:"Стартапы KZ", date:"сегодня 10:05", is_lead:true,
+     keywords:["автоворонк","нужен человек"],
+     text:"Нужен человек, кто настроит автоворонку в Telegram под онлайн-курс.", link:""},
+    {channel:"Бизнес Алматы", date:"сегодня 09:14", is_lead:true,
+     keywords:["посоветуйте кто делает","ии-ассистент"],
+     text:"Посоветуйте, кто делает ии-ассистентов для отдела продаж? Готовы обсуждать бюджет.", link:""},
+  ]
+};
+
+let DATA = null;
+let filterLeadsOnly = false;
+let query = "";
+
+function esc(s){return (s||"").replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+function render(){
+  document.getElementById("s-leads").textContent = DATA.leads_count ?? 0;
+  document.getElementById("s-msgs").textContent  = DATA.messages_collected ?? 0;
+  document.getElementById("s-ch").textContent    = DATA.channels_monitored ?? 0;
+  document.getElementById("upd").textContent     = "обновлено: " + (DATA.generated_at || "—");
+
+  let items = DATA.leads || [];
+  if(filterLeadsOnly) items = items.filter(x=>x.is_lead);
+  if(query) items = items.filter(x=>(x.text||"").toLowerCase().includes(query));
+
+  const list = document.getElementById("list");
+  if(!items.length){ list.innerHTML = '<div class="empty">Ничего не найдено по текущему фильтру.</div>'; return; }
+
+  list.innerHTML = items.map((it,i)=>{
+    const tags = (it.keywords||[]).map(k=>`<span class="lead-tag">${esc(k)}</span>`).join("");
+    const link = it.link ? `<a class="lead-link" href="${esc(it.link)}" target="_blank">открыть в telegram →</a>` : "";
+    const pill = it.is_lead ? `<span class="pill-lead">● лид</span>` : "";
+    return `<div class="lead ${it.is_lead?'is-lead':''}" style="animation-delay:${i*40}ms">
+      <div class="lead-top">
+        <span class="lead-ch">${esc(it.channel)} ${pill}</span>
+        <span class="lead-date">${esc(it.date)}</span>
+      </div>
+      <div class="lead-text">${esc(it.text)}</div>
+      ${tags}
+      ${link}
+    </div>`;
+  }).join("");
+}
+
+async function load(){
+  try{
+    const res = await fetch("leads.json?_="+Date.now());
+    if(!res.ok) throw new Error();
+    DATA = await res.json();
+    document.getElementById("notice").style.display="none";
+  }catch(e){
+    DATA = DEMO;
+    const n = document.getElementById("notice");
+    n.style.display="block";
+    n.innerHTML = "<b>Демо-режим.</b> Файл <span class='mono'>leads.json</span> ещё не найден. "+
+      "Запусти <span class='mono'>parser.py</span> рядом с этой страницей — дашборд автоматически покажет реальные лиды.";
+  }
+  render();
+}
+
+document.getElementById("search").addEventListener("input",e=>{query=e.target.value.toLowerCase();render();});
+document.getElementById("f-all").addEventListener("click",function(){filterLeadsOnly=false;this.classList.add("active");document.getElementById("f-leads").classList.remove("active");render();});
+document.getElementById("f-leads").addEventListener("click",function(){filterLeadsOnly=true;this.classList.add("active");document.getElementById("f-all").classList.remove("active");render();});
+
+load();
+setInterval(load, 30000); // автообновление каждые 30 сек
+</script>
+</body>
+</html>
